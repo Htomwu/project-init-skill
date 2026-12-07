@@ -1,0 +1,54 @@
+# project-init
+
+一个给 AI 编程 agent 用的 skill：把一套"想法 → 设计 → 排期 → 执行 → 记录"的项目工作流装进任意项目。新项目和接管已有项目都能用。
+
+## 它做什么
+
+在项目里运行一次，它会：
+
+- 建立 `docs/Tom/`：`Ideas.md`（决策记录）、`Plan.md`（排期）、`History.md`（完成记录）、`Design/`（设计文档）。
+- 把日常规则写进项目根目录的 `AGENTS.md`，并让 `CLAUDE.md` 引用它，之后每次对话都按这套规则走。
+- 放入 `docs/Tom/dashboard.py`，生成可以直接在浏览器里打开的项目状态看板 `Dashboard.html`。
+
+工作流的核心约定：
+
+- 每个改动先有设计文档，审核通过才能排期；说"开始做 X"才动代码。
+- 一个改动 = 一份设计文档 = 一个 commit = 一条 History。
+- 执行分四个阶段：读取文档、更新代码、回归测试、验收测试。执行中不得偏离设计，走不通就退回重新设计。
+
+## 安装
+
+把本仓库克隆下来，链接到 agent 的 skill 目录：
+
+```bash
+git clone https://github.com/Htomwu/project-init-skill.git
+ln -s "$(pwd)/project-init-skill" ~/.claude/skills/project-init
+ln -s "$(pwd)/project-init-skill" ~/.agents/skills/project-init
+```
+
+## 使用
+
+在要管理的项目目录下开一个会话，输入 `/project-init`，或者说"初始化项目"。
+
+初始化之后不再需要这个 skill，直接对话即可：
+
+| 想做的事 | 说 |
+|---|---|
+| 把想法变成设计 | 读 Ideas 做设计 |
+| 审核设计 | 通过 / 提修改意见 |
+| 开工 | 开始做 X |
+| 审核回归测试 | 审核通过 |
+| 验收 | 验收通过 / 说明哪条没达到 |
+
+查看项目状态：打开 `docs/Tom/Dashboard.html`。
+
+## 文件
+
+| 文件 | 作用 |
+|---|---|
+| `SKILL.md` | 初始化步骤 |
+| `templates/AGENTS.md` | 日常规则的正本 |
+| `templates/DesignTemplate.md` | 设计文档模板 |
+| `templates/CodeStyle.md` | 代码风格要求 |
+| `templates/dashboard.py` | 看板生成脚本 |
+| `templates/Overview.md`、`Ideas.md`、`Plan.md`、`History.md` | 各文档的初始模板 |
