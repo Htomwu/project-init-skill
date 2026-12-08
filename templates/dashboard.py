@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""生成项目状态看板 docs/Tom/Dashboard.html。
+"""生成项目状态看板 Dashboard.html（写在本文件所在目录）。
 
-用法：python3 docs/Tom/dashboard.py
-只读取本文件所在目录（docs/Tom/）下的文档，不依赖第三方库。
+用法：python3 docs/<称呼>/dashboard.py
+只读取本文件所在目录（docs/<称呼>/）下的文档，不依赖第三方库。
 """
 
 import json
 from datetime import datetime
 from pathlib import Path
 
-TOM_DIR = Path(__file__).resolve().parent
-PROJECT_DIR = TOM_DIR.parent.parent
-OUTPUT = TOM_DIR / "Dashboard.html"
+DOCS_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = DOCS_DIR.parent.parent
+OUTPUT = DOCS_DIR / "Dashboard.html"
 DESIGN_STATES = ["Pending", "Approved", "Done"]
 
 
@@ -38,7 +38,7 @@ def read_designs(state):
     Returns:
         list[dict]: 每份文档一项，含 name（不带扩展名的文件名）和 text（全文），按文件名排序。
     """
-    folder = TOM_DIR / "Design" / state
+    folder = DOCS_DIR / "Design" / state
     return [
         {"name": path.stem, "text": read_text(path)}
         for path in sorted(folder.glob("*.md"))
@@ -52,15 +52,16 @@ def collect_data():
         无参数。
 
     Returns:
-        dict: 项目名、生成时间、各文档全文，以及按状态分组的设计文档。
+        dict: 项目名、生成时间、脚本相对路径、各文档全文，以及按状态分组的设计文档。
     """
     return {
         "project": PROJECT_DIR.name,
         "generated": datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "ideas": read_text(TOM_DIR / "Ideas.md"),
-        "plan": read_text(TOM_DIR / "Plan.md"),
-        "history": read_text(TOM_DIR / "History.md"),
-        "overview": read_text(TOM_DIR / "Design" / "Overview.md"),
+        "script": (DOCS_DIR / "dashboard.py").relative_to(PROJECT_DIR).as_posix(),
+        "ideas": read_text(DOCS_DIR / "Ideas.md"),
+        "plan": read_text(DOCS_DIR / "Plan.md"),
+        "history": read_text(DOCS_DIR / "History.md"),
+        "overview": read_text(DOCS_DIR / "Design" / "Overview.md"),
         "designs": {state: read_designs(state) for state in DESIGN_STATES},
     }
 
@@ -72,7 +73,7 @@ def build():
         无参数。
 
     Returns:
-        无返回值。写出 docs/Tom/Dashboard.html 并打印它的路径。
+        无返回值。写出本目录下的 Dashboard.html 并打印它的路径。
     """
     payload = json.dumps(collect_data(), ensure_ascii=False).replace("</", "<\\/")
     OUTPUT.write_text(
@@ -859,23 +860,23 @@ function renderMarkdown(source) {
 /**
  * 根据改动的阶段完成情况，说明现在轮到谁、要做什么。
  * @param {object} current parsePlan 返回的正在执行的改动
- * @returns {{text: string, waitingTom: boolean}} 说明文字，以及是否在等 Tom
+ * @returns {{text: string, waitingUser: boolean}} 说明文字，以及是否在等用户
  */
 function stageHint(current) {
   if (current.redesign) {
-    return { text: "重新设计中：新设计写好后等你审核，通过后直接重新开工", waitingTom: true };
+    return { text: "重新设计中：新设计写好后等你审核，通过后直接重新开工", waitingUser: true };
   }
   const next = current.stages.find((stage) => !stage.done);
   if (!next) {
-    return { text: "四个阶段都已完成，等待收尾", waitingTom: false };
+    return { text: "四个阶段都已完成，等待收尾", waitingUser: false };
   }
   if (next.name === "回归测试") {
-    return { text: "回归测试：AI 跑完后交给你审核", waitingTom: true };
+    return { text: "回归测试：AI 跑完后交给你审核", waitingUser: true };
   }
   if (next.name === "验收测试") {
-    return { text: "验收测试：等你按验收标准亲自验收", waitingTom: true };
+    return { text: "验收测试：等你按验收标准亲自验收", waitingUser: true };
   }
-  return { text: `${next.name}：AI 进行中`, waitingTom: false };
+  return { text: `${next.name}：AI 进行中`, waitingUser: false };
 }
 
 /**
@@ -895,7 +896,7 @@ function renderStatus(model) {
   }
   if (plan.current) {
     const hint = stageHint(plan.current);
-    if (hint.waitingTom) {
+    if (hint.waitingUser) {
       todo.push(`<strong>${esc(plan.current.name)}</strong>　${esc(hint.text)}`);
     }
   } else if (plan.queue.length) {
@@ -1098,7 +1099,7 @@ function renderHeader() {
   document.getElementById("title").textContent = DATA.project;
   const stamp = document.getElementById("stamp");
   const hours = (Date.now() - new Date(DATA.generated.replace(" ", "T")).getTime()) / 3600000;
-  stamp.textContent = `生成于 ${DATA.generated}` + (hours > 24 ? "　可能已过期，运行 python3 docs/Tom/dashboard.py 刷新" : "");
+  stamp.textContent = `生成于 ${DATA.generated}` + (hours > 24 ? "　可能已过期，运行 python3 ${DATA.script} 刷新" : "");
   stamp.classList.toggle("stale", hours > 24);
 }
 
