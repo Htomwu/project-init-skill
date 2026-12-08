@@ -14,7 +14,7 @@
 
 - 每个改动先有设计文档，审核通过才能排期；说"开始做 X"才动代码。
 - 一个改动 = 一份设计文档 = 一个 commit = 一条 History。
-- commit message 默认遵循 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/v1.0.0/)（如 `feat(登录): 新增密码登录`），可在项目的"项目专属约束"里另行规定。
+- commit message 默认遵循 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/v1.0.0/)（如 `feat(登录): 新增密码登录`），且不把 agent 列为共同作者，可在项目的"项目专属约束"里另行规定。
 - 执行分四个阶段：读取文档、更新代码、回归测试、验收测试。执行中不得偏离设计，走不通就退回重新设计。
 
 ## 安装

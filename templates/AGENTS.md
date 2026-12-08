@@ -187,6 +187,7 @@
 - 不兼容的改动在 type 后加 `!`（如 `feat!: …`），并在正文里写 `BREAKING CHANGE: <说明>`。
 - 合并改动时压成的 commit，type 按设计文档的改动性质选。
 - 只提交 `{{DOCS_DIR}}/` 下文档的 commit 用 `docs`，如 `docs: 收尾 001-登录功能`。
+- **不要把 agent 列为共同作者**：message 里不加 `Co-Authored-By`、`Generated with` 之类标注 AI 参与的行，即使工具默认会加。
 - "项目专属约束"里另有 commit 约定时，以那边为准。
 
 ## History：记录完成的改动
