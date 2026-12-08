@@ -12,6 +12,7 @@
 
 工作流的核心约定：
 
+- 讨论中定下的结论随时记进 `Ideas.md`；新结论和之前的想法有冲突或出入时，写入前先指出来，由你选择最终决定。
 - 每个改动先有设计文档，审核通过才能排期；说"开始做 X"才动代码。
 - 一个改动 = 一份设计文档 = 一个 commit = 一条 History。
 - commit message 默认遵循 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/v1.0.0/)（如 `feat(登录): 新增密码登录`），且不把 agent 列为共同作者，可在项目的"项目专属约束"里另行规定。

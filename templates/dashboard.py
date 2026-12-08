@@ -354,6 +354,11 @@ main {
   cursor: pointer;
 }
 
+.replaced {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
 a,
 .doclink {
   color: var(--accent);
@@ -647,18 +652,17 @@ function parsePlan(text) {
 }
 
 /**
- * 把一条想法的文字和它的"已设计"标注分开。
- * @param {string} text 条目文字，可能带【已设计：…】
- * @returns {{text: string, docs: string[]}} 去掉标注的文字和标注里的设计文档名
+ * 把一条想法的文字和它的"已设计""已取代"标注分开。
+ * @param {string} text 条目文字，可能带【已设计：…】【已取代：…】
+ * @returns {{text: string, docs: string[], replacedBy: string}} 去掉标注的文字、已设计标注里的设计文档名、取代它的条目（没有时为空字符串）
  */
 function splitTag(text) {
-  const match = text.match(/【已设计[：:]([^】]+)】/);
-  if (!match) {
-    return { text: text.trim(), docs: [] };
-  }
+  const designed = text.match(/【已设计[：:]([^】]+)】/);
+  const replaced = text.match(/【已取代[：:]([^】]+)】/);
   return {
-    text: text.replace(match[0], "").trim(),
-    docs: match[1].split("、").map((name) => name.trim()),
+    text: text.replace(/【已(设计|取代)[：:][^】]+】/g, "").trim(),
+    docs: designed ? designed[1].split("、").map((name) => name.trim()) : [],
+    replacedBy: replaced ? replaced[1].trim() : "",
   };
 }
 
@@ -694,9 +698,18 @@ function parseIdeas(text) {
  */
 function isDesigned(item) {
   if (item.subs.length) {
-    return item.subs.every((sub) => sub.docs.length > 0);
+    return item.subs.every((sub) => sub.docs.length > 0 || sub.replacedBy);
   }
   return item.docs.length > 0;
+}
+
+/**
+ * 判断一条想法是否还等着进入设计。
+ * @param {object} item parseIdeas 返回的一条想法
+ * @returns {boolean} 没被取代、也没全部进入设计时为 true
+ */
+function isOpen(item) {
+  return !item.replacedBy && !isDesigned(item);
 }
 
 /**
@@ -887,7 +900,7 @@ function stageHint(current) {
 function renderStatus(model) {
   const { plan, ideas, history } = model;
   const pending = DATA.designs.Pending;
-  const openIdeas = ideas.flatMap((day) => day.items).filter((item) => !isDesigned(item));
+  const openIdeas = ideas.flatMap((day) => day.items).filter(isOpen);
 
   const todo = [];
   if (pending.length) {
@@ -953,17 +966,20 @@ function renderStatus(model) {
 }
 
 /**
- * 渲染想法后面的"已设计"标注。
- * @param {string[]} docs 标注里的设计文档名
- * @returns {string} HTML；没有标注时返回空字符串
+ * 渲染一条想法或子项：文字加后面的"已设计""已取代"标注。
+ * @param {object} entry splitTag 返回的文字和标注
+ * @returns {string} HTML；被取代的文字加删除线
  */
-function renderIdeaTags(docs) {
-  return docs.map((name) => {
+function renderIdeaText(entry) {
+  const text = entry.replacedBy ? `<span class="replaced">${inline(entry.text)}</span>` : inline(entry.text);
+  const docs = entry.docs.map((name) => {
     const doc = findDoc(name);
     const state = doc ? `（${STATE_NAMES[doc.state]}）` : "";
     const attrs = doc ? ` link" data-doc="${esc(name)}` : "";
     return ` <span class="tag ok${attrs}">已设计：${esc(name)}${state}</span>`;
   }).join("");
+  const replaced = entry.replacedBy ? ` <span class="tag">已取代：${esc(entry.replacedBy)}</span>` : "";
+  return text + docs + replaced;
 }
 
 /**
@@ -972,8 +988,14 @@ function renderIdeaTags(docs) {
  * @returns {string} HTML
  */
 function renderIdeas(model) {
-  const filters = [["all", "全部"], ["open", "未进入设计"], ["designed", "已进入设计"]];
-  const keep = (item) => view.ideaFilter === "all" || (view.ideaFilter === "designed") === isDesigned(item);
+  const filters = [["all", "全部"], ["open", "未进入设计"], ["designed", "已进入设计"], ["replaced", "已取代"]];
+  const tests = {
+    all: () => true,
+    open: isOpen,
+    designed: (item) => !item.replacedBy && isDesigned(item),
+    replaced: (item) => Boolean(item.replacedBy),
+  };
+  const keep = tests[view.ideaFilter];
 
   const days = model.ideas
     .map((day) => ({ date: day.date, items: day.items.filter(keep) }))
@@ -983,9 +1005,9 @@ function renderIdeas(model) {
   const body = days.map((day) =>
     `<div class="day">${esc(day.date)}</div>`
     + day.items.map((item) =>
-      `<div class="idea"><span class="no">${esc(item.no)}.</span><div>${inline(item.text)}${renderIdeaTags(item.docs)}`
+      `<div class="idea"><span class="no">${esc(item.no)}.</span><div>${renderIdeaText(item)}`
       + (item.subs.length
-        ? '<ul class="sub">' + item.subs.map((sub) => `<li>${inline(sub.text)}${renderIdeaTags(sub.docs)}</li>`).join("") + "</ul>"
+        ? '<ul class="sub">' + item.subs.map((sub) => `<li>${renderIdeaText(sub)}</li>`).join("") + "</ul>"
         : "")
       + "</div></div>").join("")).join("");
 
