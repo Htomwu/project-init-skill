@@ -652,16 +652,17 @@ function parsePlan(text) {
 }
 
 /**
- * 把一条想法的文字和它的"已设计""已取代"标注分开。
- * @param {string} text 条目文字，可能带【已设计：…】【已取代：…】
- * @returns {{text: string, docs: string[], replacedBy: string}} 去掉标注的文字、已设计标注里的设计文档名、取代它的条目（没有时为空字符串）
+ * 把一条想法的文字和它的"已设计""已直接修改""已取代"标注分开。
+ * @param {string} text 条目文字，可能带【已设计：…】【已直接修改】【已取代：…】
+ * @returns {{text: string, docs: string[], direct: boolean, replacedBy: string}} 去掉标注的文字、已设计标注里的设计文档名、是否已走快速通道直接修改、取代它的条目（没有时为空字符串）
  */
 function splitTag(text) {
   const designed = text.match(/【已设计[：:]([^】]+)】/);
   const replaced = text.match(/【已取代[：:]([^】]+)】/);
   return {
-    text: text.replace(/【已(设计|取代)[：:][^】]+】/g, "").trim(),
+    text: text.replace(/【已(设计|取代)[：:][^】]+】|【已直接修改】/g, "").trim(),
     docs: designed ? designed[1].split("、").map((name) => name.trim()) : [],
+    direct: text.includes("【已直接修改】"),
     replacedBy: replaced ? replaced[1].trim() : "",
   };
 }
@@ -692,15 +693,15 @@ function parseIdeas(text) {
 }
 
 /**
- * 判断一条想法是否已经全部进入设计。
+ * 判断一条想法是否已经全部进入设计或直接修改。
  * @param {object} item parseIdeas 返回的一条想法
  * @returns {boolean} 有子项时看每个子项是否都已标注，否则看条目本身是否已标注
  */
 function isDesigned(item) {
   if (item.subs.length) {
-    return item.subs.every((sub) => sub.docs.length > 0 || sub.replacedBy);
+    return item.subs.every((sub) => sub.docs.length > 0 || sub.direct || sub.replacedBy);
   }
-  return item.docs.length > 0;
+  return item.docs.length > 0 || item.direct;
 }
 
 /**
@@ -715,7 +716,8 @@ function isOpen(item) {
 /**
  * 解析 History.md。
  * @param {string} text History.md 全文
- * @returns {object[]} 已完成的改动，每条含 time、name、commit、message、doc，按文件里的顺序
+ * @returns {object[]} 已完成的改动，每条含 time、name、commit、message、doc、note，按文件里的顺序；
+ *   doc 是设计文档名，快速通道的改动没有设计文档，doc 为空字符串，note 是"设计文档"一行写的修改内容
  */
 function parseHistory(text) {
   const entries = [];
@@ -723,7 +725,7 @@ function parseHistory(text) {
     const head = line.match(/^##\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})\s+(.*)$/);
     const field = line.match(/^- (commit|message|设计文档)[：:]\s*(.*)$/);
     if (head) {
-      entries.push({ time: head[1], name: head[2].trim(), commit: "", message: "", doc: "" });
+      entries.push({ time: head[1], name: head[2].trim(), commit: "", message: "", doc: "", note: "" });
     } else if (field && entries.length) {
       const entry = entries[entries.length - 1];
       if (field[1] === "commit") {
@@ -732,6 +734,7 @@ function parseHistory(text) {
         entry.message = field[2].trim();
       } else {
         entry.doc = splitLink(field[2]).doc;
+        entry.note = entry.doc ? "" : field[2].trim();
       }
     }
   }
@@ -966,7 +969,7 @@ function renderStatus(model) {
 }
 
 /**
- * 渲染一条想法或子项：文字加后面的"已设计""已取代"标注。
+ * 渲染一条想法或子项：文字加后面的"已设计""已直接修改""已取代"标注。
  * @param {object} entry splitTag 返回的文字和标注
  * @returns {string} HTML；被取代的文字加删除线
  */
@@ -978,8 +981,9 @@ function renderIdeaText(entry) {
     const attrs = doc ? ` link" data-doc="${esc(name)}` : "";
     return ` <span class="tag ok${attrs}">已设计：${esc(name)}${state}</span>`;
   }).join("");
+  const direct = entry.direct ? ' <span class="tag ok">已直接修改</span>' : "";
   const replaced = entry.replacedBy ? ` <span class="tag">已取代：${esc(entry.replacedBy)}</span>` : "";
-  return text + docs + replaced;
+  return text + docs + direct + replaced;
 }
 
 /**
@@ -988,7 +992,7 @@ function renderIdeaText(entry) {
  * @returns {string} HTML
  */
 function renderIdeas(model) {
-  const filters = [["all", "全部"], ["open", "未进入设计"], ["designed", "已进入设计"], ["replaced", "已取代"]];
+  const filters = [["all", "全部"], ["open", "未进入设计"], ["designed", "已设计或修改"], ["replaced", "已取代"]];
   const tests = {
     all: () => true,
     open: isOpen,
@@ -1055,6 +1059,7 @@ function renderHistory(model) {
     + `<div class="now-name">${docLink(entry.doc, entry.name)}</div>`
     + `<div class="empty">${esc(entry.time)}　<span class="md"><code>${esc(entry.commit)}</code></span></div>`
     + `<div>${esc(entry.message)}</div>`
+    + (entry.note ? `<div class="empty">${esc(entry.note)}</div>` : "")
     + "</div>").join("");
 }
 
